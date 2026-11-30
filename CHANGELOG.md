@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.5.4
+
+Requer a Ermis Voice API 0.5.4 (publique o SDK só depois dela). O SDK 0.5.4 fala com `/v1/voice/v0.5.4/...`.
+
+- **Sentimento do cliente** (`sessions.create(sentiment=...)`, desligado por padrão): `SentimentOptions(enabled=True,
+  sensitivity=..., min_probability=...)`. Cada `Decision` traz `sentiment` (`Sentiment`: `label` `negative`,
+  `neutral` ou `positive`, e `probability`; `None` quando a fala não foi lida) e logo depois chega o evento
+  `CustomerSentiment`, com `negative_streak`. Sem latência perceptível.
+- `sensitivity` (tipo `ermis.options.SentimentSensitivity`): `"conservative"` (só casos claros), `"balanced"`
+  (padrão) ou `"sensitive"` (pega casos mais leves, marca mais falas neutras). `min_probability` ganha dele.
+
 ## 0.5.3
 
 Requer a Ermis Voice API 0.5.3 (publique o SDK só depois dela). O SDK 0.5.3 fala com `/v1/voice/v0.5.3/...`.

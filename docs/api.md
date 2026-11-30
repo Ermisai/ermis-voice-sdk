@@ -17,6 +17,7 @@ Tudo roda na Ermis: detecção de fala, transcrição, decisões e voz. Você pa
 - [Conectando a sua IA](#conectando-a-sua-ia)
 - [Conectando o áudio](#conectando-o-áudio)
 - [Guardrails](#guardrails)
+- [Sentimento do cliente](#sentimento-do-cliente)
 - [Monitoramento das ligações](#monitoramento-das-ligações)
 - [Erros e limites](#erros-e-limites)
 - [Boas práticas](#boas-práticas)
@@ -32,7 +33,7 @@ Um atendente por telefone com o Twilio, em quatro passos.
 **2. Quando a ligação chegar, crie uma sessão:**
 
 ```bash
-curl https://voice-api.live.ermis.ai/v1/voice/v0.5.3/sessions \
+curl https://voice-api.live.ermis.ai/v1/voice/v0.5.4/sessions \
   -H "Authorization: Bearer $ERMIS_API_KEY" \
   -H "Content-Type: application/json" \
   -d '{"transport": "twilio", "voice": "Sarah", "auto_decide": true}'
@@ -41,8 +42,8 @@ curl https://voice-api.live.ermis.ai/v1/voice/v0.5.3/sessions \
 ```json
 {
   "session_id": "vs_8f2c1a",
-  "audio_url": "wss://voice-api.live.ermis.ai/v1/voice/v0.5.3/twilio",
-  "control_url": "wss://voice-api.live.ermis.ai/v1/voice/v0.5.3/sessions/vs_8f2c1a/control",
+  "audio_url": "wss://voice-api.live.ermis.ai/v1/voice/v0.5.4/twilio",
+  "control_url": "wss://voice-api.live.ermis.ai/v1/voice/v0.5.4/sessions/vs_8f2c1a/control",
   "session_token": "st_…"
 }
 ```
@@ -52,7 +53,7 @@ curl https://voice-api.live.ermis.ai/v1/voice/v0.5.3/sessions \
 ```xml
 <Response>
   <Connect>
-    <Stream url="wss://voice-api.live.ermis.ai/v1/voice/v0.5.3/twilio">
+    <Stream url="wss://voice-api.live.ermis.ai/v1/voice/v0.5.4/twilio">
       <Parameter name="session_token" value="st_…" />
     </Stream>
   </Connect>
@@ -108,7 +109,7 @@ Nunca coloque a chave de API no navegador ou no aplicativo do usuário. Use o to
 
 ## Sessões (REST)
 
-Base: `https://voice-api.live.ermis.ai`. As rotas de voz levam a versão do motor depois de `/v1/voice`: `/v1/voice/v0.5.3/sessions` é a 0.5.3 (`v1` é a versão da API HTTP; `v0.5.3`, a do motor de voz), e o SDK de mesmo número usa a dele. Sem versão (`/v1/voice/sessions`), é a mais nova. `GET /health` lista as versões disponíveis (`versions`); uma versão que não existe responde `404 version_not_available`. Nas tabelas abaixo, `/v1/voice/...` vale também com a versão.
+Base: `https://voice-api.live.ermis.ai`. As rotas de voz levam a versão do motor depois de `/v1/voice`: `/v1/voice/v0.5.4/sessions` é a 0.5.4 (`v1` é a versão da API HTTP; `v0.5.4`, a do motor de voz), e o SDK de mesmo número usa a dele. Sem versão (`/v1/voice/sessions`), é a mais nova. `GET /health` lista as versões disponíveis (`versions`); uma versão que não existe responde `404 version_not_available`. Nas tabelas abaixo, `/v1/voice/...` vale também com a versão.
 
 | Método e caminho | O que faz |
 |---|---|
@@ -152,6 +153,7 @@ Base: `https://voice-api.live.ermis.ai`. As rotas de voz levam a versão do moto
 | `profile` | string | nenhum | Motor 0.5.3: `latency`, `balanced` ou `accuracy`, uma combinação medida de `end_of_turn`, `transcription_priority`, `precise_wait_ms` e `early_turn`. Os campos que você mandar ganham do perfil |
 | `hotwords_in_stt` | booleano | `false` | Motor 0.5.3: o `vocabulary` também orienta o reconhecimento rápido. **Adiciona ~0,29 s por turno** |
 | `guardrails` | objeto | desligado | Motor 0.5.3: checagens da fala do cliente e das falas do agente ([ver abaixo](#guardrails)) |
+| `sentiment` | objeto | desligado | Todas as versões do motor: o sentimento do cliente em cada fala, `{"enabled": true, "sensitivity": "balanced"}` (`sensitivity` a partir da 0.5.4) ([ver abaixo](#sentimento-do-cliente)). Sem latência perceptível |
 
 Resposta `201`: `session_id`, `audio_url`, `control_url`, `session_token`.
 
@@ -204,7 +206,8 @@ Conecte em `control_url` com a chave de API. Todas as mensagens são JSON.
 | `speech.started` | O cliente começou a falar | — |
 | `speech.ended` | O cliente parou de falar | `duration_ms` |
 | `transcript` | Fala transcrita | `utterance_id`, `text`, `uncertain`, `assessment`, `latency_ms`; `corrections` quando palavras foram ajustadas ao seu `vocabulary` |
-| `decision` | Decisão sobre a fala (com `auto_decide` ou após `decide`) | `utterance_id` ou `id`, `intent`, `action`, `is_escape`, `complexity`, `custom_intent`, `extracted` |
+| `decision` | Decisão sobre a fala (com `auto_decide` ou após `decide`) | `utterance_id` ou `id`, `intent`, `action`, `is_escape`, `complexity`, `custom_intent`, `extracted`; `sentiment` (`label`, `probability`) com `sentiment.enabled` |
+| `customer_sentiment` | Com `sentiment.enabled`, logo depois de cada `decision` em que o sentimento foi lido ([sentimento](#sentimento-do-cliente)) | `utterance_id` (ou o `id` do `decide`), `label` (`negative`, `neutral`, `positive`), `probability`, `negative_streak`. No SDK: `CustomerSentiment` |
 | `slot` | Resposta a `extract_slot` ou a `expect_slot` (com `utterance_id`) | `id`, `value`, `status` (`found`, `not_found` ou `rejected`: a fala não responde ao que foi pedido) |
 | `transcript.partial` | O texto até agora, enquanto o cliente fala (com `partial_transcripts`) | `utterance_id`, `text`. No SDK: `TranscriptPartial` |
 | `transcript.revised` | A leitura de maior precisão de uma fala ficou diferente: com `expect_slot`, ou com prioridade de latência (a conversa não esperou por ela) | `utterance_id`, `text`, `previous` |
@@ -547,6 +550,73 @@ if isinstance(event, Decision) and "injection" in event.guardrails.get("fired", 
 elif isinstance(event, Guardrail) and event.blocked:
     log.warning("fala %s bloqueada: %s", event.id, event.rules)
 await call.speak("Hoje a borda é por nossa conta!", check=False)  # frase fixa do roteiro: sem checagem
+```
+
+## Sentimento do cliente
+
+Desligado por padrão; ligue com `sentiment` ao criar a sessão (todas as versões do motor aceitam; `sensitivity` a
+partir da 0.5.4):
+
+```json
+"sentiment": {"enabled": true, "sensitivity": "balanced"}
+```
+
+Em cada fala do cliente, a Ermis diz como ele está, lendo a fala com a última fala do agente como contexto:
+
+| `label` | Quando |
+|---|---|
+| `negative` | O cliente está nervoso ou insatisfeito: irritação, frustração, reclamação (mesmo educada ou irônica), impaciência, ansiedade, preocupação |
+| `positive` | O cliente está agradecido ou feliz, além da educação: gratidão sincera, alegria, satisfação, alívio |
+| `neutral` | Todo o resto. Na dúvida, neutro. O "obrigado, tchau" de educação ou de encerramento é neutro |
+
+- A `decision` traz `sentiment: {label, probability}` e logo depois chega o evento `customer_sentiment`, com
+  `negative_streak`: quantas falas seguidas vieram `negative` (uma `neutral` ou `positive` zera; uma fala sem
+  leitura não conta nem zera).
+- `sensitivity` (padrão `balanced`): o quanto a leitura marca `negative` ou `positive`.
+  - `conservative`: só casos claros. Quase não marca falas neutras, mas deixa passar os casos mais leves.
+  - `balanced`: o meio-termo (padrão).
+  - `sensitive`: pega também os casos mais leves (reclamação contida, alívio discreto), ao custo de marcar mais falas
+    neutras.
+- `min_probability` (avançado, entre 0 e 1): o limiar exato de probabilidade para `negative` ou `positive`; quando
+  informado, vale no lugar do `sensitivity` (`conservative` = 0,9, `balanced` = 0,7, `sensitive` = 0,3).
+- `sentiment: null` quando não deu para ler naquela fala: nunca é um neutro inventado. Se o sentimento não estiver
+  disponível na sessão, chega uma vez `warning: sentiment_unavailable`.
+- Sem custo de latência perceptível: vai na mesma avaliação da decisão.
+- A Ermis só observa e sinaliza: nada na ligação muda por causa do sentimento. O que fazer com ele (passar para um
+  humano, priorizar um retorno, medir a satisfação) é decisão sua.
+
+**Qualidade.** Avaliado em 415 falas de atendimento em português, majoritariamente sintéticas, com 66% de falas
+neutras, comparando com dois gabaritos: a maioria de três avaliadores e uma anotadora humana mais conservadora.
+Precisão e recall de `negative` e falas neutras marcadas como `negative`:
+
+| `sensitivity` | Precisão NEG | Recall NEG | Neutras → NEG | Precisão NEG (anotadora) | Recall NEG (anotadora) | Neutras → NEG (anotadora) |
+|---|---|---|---|---|---|---|
+| `conservative` | 100% | 69% | 0% | 84% | 87% | 3% |
+| `balanced` | 100% | 83% | 0% | 75% | 94% | 7% |
+| `sensitive` | 88% | 88% | 4% | 65% | 97% | 11% |
+
+Ironia curta, frases muito curtas e erros de transcrição ainda podem ser lidos errado. Avalie no seu próprio tráfego
+antes de tomar decisões automáticas.
+
+**Responsabilidade e privacidade.** O sentimento é um dado inferido sobre o estado emocional de uma pessoa. Ao ligar
+esta opção, você é responsável por usá-lo de acordo com os seus termos de uso e com a lei aplicável (no Brasil, a
+LGPD): informar o cliente final quando for o caso, ter base legal para o tratamento e não usá-lo para decisões que o
+prejudiquem sem revisão humana.
+
+No SDK:
+
+```python
+from ermis import CustomerSentiment, Decision, SentimentOptions
+
+session = await ermis.sessions.create(
+    transport="twilio",
+    sentiment=SentimentOptions(enabled=True, sensitivity="conservative"),
+)
+...
+if isinstance(event, Decision) and event.sentiment:
+    log.info("cliente %s (%.2f)", event.sentiment.label, event.sentiment.probability or 0)
+elif isinstance(event, CustomerSentiment) and event.negative_streak >= 2:
+    await call.speak("Percebi que algo não está bom. Quer falar com um atendente?")
 ```
 
 ## Monitoramento das ligações

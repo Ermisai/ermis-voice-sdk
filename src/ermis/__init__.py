@@ -26,6 +26,7 @@ from .events import (
     Assessment,
     Audio,
     BargeIn,
+    CustomerSentiment,
     Decision,
     Dtmf,
     ErrorEvent,
@@ -34,6 +35,7 @@ from .events import (
     NoiseCalibrated,
     NoReply,
     ReplyTimeout,
+    Sentiment,
     SessionEnded,
     SessionStarted,
     SlotResult,
@@ -50,7 +52,7 @@ from .events import (
     WarningEvent,
     parse_event,
 )
-from .options import BargeInOptions, VadOptions, WaitingOptions
+from .options import BargeInOptions, SentimentOptions, VadOptions, WaitingOptions
 from .speech_text import normalize_for_speech, number_to_words
 
 __all__ = [
@@ -86,6 +88,9 @@ __all__ = [
     "SlotResult",
     "Dtmf",
     "Guardrail",
+    "CustomerSentiment",
+    "Sentiment",
+    "SentimentOptions",
     "SpeakDone",
     "SpeakStarted",
     "SpeechEnded",

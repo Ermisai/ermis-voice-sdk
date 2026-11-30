@@ -20,6 +20,7 @@ from .options import (
     BargeInOptions,
     EndOfTurn,
     Profile,
+    SentimentOptions,
     Transport,
     VadOptions,
     WaitingOptions,
@@ -27,7 +28,7 @@ from .options import (
 )
 
 DEFAULT_BASE_URL = "https://voice-api.live.ermis.ai"
-# As rotas de voz da versão deste SDK (v1: a API HTTP; v0.5.3: o motor de voz): o SDK 0.5.3 fala com a Ermis Voice 0.5.3
+# As rotas de voz da versão deste SDK (v1: a API HTTP; v0.5.4: o motor de voz): o SDK 0.5.4 fala com a Ermis Voice 0.5.4
 VOICE_PATH = f"/v1/voice/v{API_VERSION}"
 
 
@@ -128,6 +129,7 @@ class _Sessions:
         profile: Profile = UNSET,
         hotwords_in_stt: bool | None = UNSET,
         guardrails: dict[str, Any] = UNSET,
+        sentiment: SentimentOptions | dict[str, Any] = UNSET,
     ) -> Session:
         """Cria uma sessão (``POST /v1/voice/sessions``). Campos omitidos usam o padrão da API.
 
@@ -216,6 +218,14 @@ class _Sessions:
         ``"audit"``, só avisam (evento :class:`ermis.Guardrail`), e em ``"block"`` checam antes de tocar (**~0,2 s a
         mais por fala checada**) e trocam a fala reprovada pelo ``fallback``. ``speak(check=False)`` pula uma fala.
 
+        ``sentiment`` (desligado por padrão; ver :class:`ermis.SentimentOptions`): o sentimento do cliente em cada
+        fala (``negative``, ``neutral`` ou ``positive``). Ex.: ``SentimentOptions(enabled=True,
+        sensitivity="conservative")`` ou ``{"enabled": True}``. Cada ``Decision`` traz ``sentiment`` e logo depois
+        chega o evento :class:`ermis.CustomerSentiment`, com ``negative_streak``. **Sem latência perceptível** (vai
+        na mesma avaliação da decisão). ``sensitivity`` (Ermis Voice API 0.5.4): ``"conservative"``, ``"balanced"``
+        (padrão) ou ``"sensitive"``; ``min_probability`` ganha dele. A Ermis só observa: o que fazer com o
+        sentimento (passar para um humano, medir a satisfação) é decisão sua.
+
         ``ask_again_on_ambiguous_stt``, na CPU da produção: as N leituras custam ~0,2 s por turno quando o
         reconhecimento rápido lê o arquivo da fala (+26 ms em streaming).
         """
@@ -246,6 +256,7 @@ class _Sessions:
             profile=profile,
             hotwords_in_stt=hotwords_in_stt,
             guardrails=guardrails,
+            sentiment=sentiment,
         )
         data = await self._client._request("POST", f"{VOICE_PATH}/sessions", json=body)
         return Session(

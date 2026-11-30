@@ -94,6 +94,36 @@ Sem ``end_of_turn``, vale o padrão da versão do motor: ``"balanced"`` no 0.5.0
 que o perfil decida).
 """
 
+SentimentSensitivity = Literal["conservative", "balanced", "sensitive"]
+"""O quanto a leitura do sentimento marca ``negative`` ou ``positive`` (``SentimentOptions.sensitivity``).
+
+- ``"conservative"``: só casos claros. Quase não marca falas neutras, mas deixa passar os casos mais leves.
+- ``"balanced"`` (padrão): o meio-termo.
+- ``"sensitive"``: pega também os casos mais leves (reclamação contida, alívio discreto), ao custo de marcar mais
+  falas neutras.
+"""
+
+
+@dataclass(frozen=True)
+class SentimentOptions:
+    """Sentimento do cliente em cada fala (``sessions.create(sentiment=...)``; desligado por padrão).
+
+    Com ``enabled=True``, cada ``Decision`` traz ``sentiment`` e logo depois chega o evento
+    :class:`ermis.CustomerSentiment`. Vale em todas as versões do motor; ``sensitivity`` a partir da Ermis Voice API
+    0.5.4. Sem custo de latência perceptível (vai na mesma avaliação da decisão).
+    """
+
+    enabled: bool = UNSET
+    sensitivity: SentimentSensitivity = UNSET
+    """``"conservative"``, ``"balanced"`` (padrão) ou ``"sensitive"``; ver :data:`SentimentSensitivity`."""
+    min_probability: float = UNSET
+    """Avançado, de 0 a 1: o limiar exato de probabilidade para ``negative`` ou ``positive``; quando informado, vale
+    no lugar de ``sensitivity`` (``conservative`` = 0,9, ``balanced`` = 0,7, ``sensitive`` = 0,3)."""
+
+    def to_dict(self) -> dict[str, Any]:
+        return _compact(self)
+
+
 Profile = Literal["latency", "balanced", "accuracy"]
 """Perfil da sessão (motor 0.5.3, ``profile``): uma combinação medida de ``end_of_turn``, ``transcription_priority``,
 ``precise_wait_ms`` e ``early_turn``, para escolher de uma vez o lado da troca entre latência e acurácia. Os campos
@@ -143,6 +173,7 @@ def session_body(
     profile: Profile = UNSET,
     hotwords_in_stt: bool | None = UNSET,
     guardrails: dict[str, Any] = UNSET,
+    sentiment: SentimentOptions | dict[str, Any] = UNSET,
 ) -> dict[str, Any]:
     """Monta o corpo JSON de criação de sessão, sem os campos não informados.
 
@@ -180,6 +211,7 @@ def session_body(
         "profile": profile,
         "hotwords_in_stt": hotwords_in_stt,
         "guardrails": guardrails,
+        "sentiment": sentiment,
     }
     body: dict[str, Any] = {}
     for key, value in raw.items():
