@@ -20,9 +20,11 @@ from fastapi import FastAPI, Form, Response
 
 from ermis import (
     Call,
+    CustomerSentiment,
     Decision,
     Ermis,
     ReplyTimeout,
+    SentimentOptions,
     SessionEnded,
     SessionStarted,
     SpeakDone,
@@ -109,6 +111,11 @@ async def conduzir(call: Call) -> None:
                 ultima = historico[-1][1] if historico else ""
                 await falar(await responder_com_ia(historico, ultima))
 
+        elif isinstance(event, CustomerSentiment) and event.negative_streak == 2 and not encerrando:
+            # A Ermis só observa o sentimento; o que fazer com ele é decisão sua
+            log.info("Cliente insatisfeito em duas falas seguidas (fala %s)", event.utterance_id)
+            await falar("Sinto muito pelo transtorno. Se preferir, posso te passar para um atendente.")
+
         elif isinstance(event, SpeakDone) and encerrando:
             await call.end()
 
@@ -136,6 +143,7 @@ async def ligacao_recebida(CallSid: str = Form(...)) -> Response:  # noqa: N803 
         max_duration_s=900,
         waiting=ESPERA,
         metadata={"call_sid": CallSid},
+        sentiment=SentimentOptions(enabled=True, sensitivity="conservative"),  # só os casos claros
     )
     tarefa = asyncio.create_task(_rodar(session))
     _conversas.add(tarefa)

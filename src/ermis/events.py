@@ -8,7 +8,7 @@ continuam acessíveis em ``event.raw``, e tipos desconhecidos chegam como
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from typing import Any
+from typing import Any, Literal
 
 
 @dataclass(frozen=True)
@@ -73,6 +73,22 @@ class Transcript(Event):
     """Com o ``guard`` da sessão: a Ermis já cuidou desta fala (ruído, ou pediu para repetir). Não responda."""
 
 
+@dataclass(frozen=True)
+class Sentiment:
+    """Como o cliente está numa fala (``sessions.create(sentiment=...)``)."""
+
+    label: Literal["negative", "neutral", "positive"]
+    """``negative`` (nervoso, insatisfeito), ``positive`` (agradecido, feliz, além da educação) ou ``neutral``."""
+    probability: float | None = None
+
+
+def _sentiment(value: Any) -> Sentiment | None:
+    if not isinstance(value, dict) or value.get("label") not in ("negative", "neutral", "positive"):
+        return None
+    probability = value.get("probability")
+    return Sentiment(label=value["label"], probability=None if probability is None else float(probability))
+
+
 DRIFT_WORDS = 10  # a partir daqui, uma fala sem nada do negócio é divagação
 _PLAIN_ANSWERS = ("confirm_yes", "confirm_no", "name_provide", "name_correction", "farewell", "thanks", "greeting")
 
@@ -120,6 +136,12 @@ class Decision(Event):
         dispararam: ``injection``, ``authority_claim``, ``abuse``, ``sensitive_data``, ``rule_1``…) e ``scores``.
         Vazio quando a sessão não os pediu."""
         return self.raw.get("guardrails") or {}
+
+    @property
+    def sentiment(self) -> Sentiment | None:
+        """O sentimento do cliente nesta fala (com ``sentiment={"enabled": True}`` na sessão). ``None`` quando a
+        sessão não o pediu ou quando não deu para ler nesta fala (nunca um neutro inventado)."""
+        return _sentiment(self.raw.get("sentiment"))
 
     def chosen(self, min_confidence: float = 0.8) -> str | None:
         """A resposta esperada escolhida, quando a escolha é segura; ``None`` quando não é."""
@@ -443,6 +465,25 @@ class Guardrail(Event):
     error: str | None = None
 
 
+@dataclass(frozen=True)
+class CustomerSentiment(Event):
+    """O sentimento do cliente numa fala (``sessions.create(sentiment=...)``), logo depois da ``Decision``.
+
+    ``negative_streak``: quantas falas seguidas vieram ``negative`` (uma ``neutral`` ou ``positive`` zera; uma fala
+    sem leitura não conta nem zera). A Ermis só observa: nada na ligação muda por causa do sentimento."""
+
+    label: Literal["negative", "neutral", "positive"]
+    probability: float | None
+    negative_streak: int = 0
+    utterance_id: str | None = None
+    id: str | None = None
+    """O ``id`` do ``call.decide()``, quando a decisão foi pedida por você."""
+
+    @property
+    def sentiment(self) -> Sentiment:
+        return Sentiment(label=self.label, probability=self.probability)
+
+
 class Dtmf(Event):
     """O cliente digitou uma tecla no telefone (0–9, ``*``, ``#``). Num ``expect_slot(..., dtmf=True)`` as teclas
     também preenchem o dado (o ``SlotResult`` vem com ``raw["source"] == "dtmf"``)."""
@@ -505,6 +546,17 @@ def parse_event(msg: dict[str, Any]) -> Event:
             rules=dict(g("rules") or {}),
             scores=dict(g("scores") or {}),
             error=g("error"),
+        )
+    if t == "customer_sentiment":
+        probability = g("probability")
+        return CustomerSentiment(
+            t,
+            msg,
+            label=g("label") or "neutral",
+            probability=None if probability is None else float(probability),
+            negative_streak=int(g("negative_streak") or 0),
+            utterance_id=g("utterance_id"),
+            id=g("id"),
         )
     if t == "decision":
         return Decision(

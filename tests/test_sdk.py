@@ -678,7 +678,7 @@ async def test_default_url_and_connection_error_says_where_it_tried(monkeypatch)
 
     monkeypatch.delenv("ERMIS_API_URL", raising=False)
     assert Ermis("ek_test_x").base_url == DEFAULT_BASE_URL == "https://voice-api.live.ermis.ai"
-    # The voice routes of this SDK's version: SDK 0.5.3 talks to Ermis Voice 0.5.3
+    # The voice routes of this SDK's version: SDK 0.5.4 talks to Ermis Voice 0.5.4
     from ermis.client import VOICE_PATH
 
     assert f"/v1/voice/v{API_VERSION}" == VOICE_PATH
@@ -805,3 +805,53 @@ async def test_guardrails_option_event_and_unchecked_lines():
     await call.speak("Hoje tem desconto no cardápio.", check=False)
     await call.speak("Oi")
     assert sent[0]["check"] is False and "check" not in sent[1]
+
+
+def test_sentiment_option_decision_and_event():
+    from ermis import CustomerSentiment, Sentiment, SentimentOptions, parse_event
+    from ermis.options import session_body
+
+    assert session_body(sentiment=SentimentOptions(enabled=True, sensitivity="conservative")) == {
+        "sentiment": {"enabled": True, "sensitivity": "conservative"}
+    }
+    assert session_body(sentiment=SentimentOptions(enabled=True, min_probability=0.8)) == {
+        "sentiment": {"enabled": True, "min_probability": 0.8}
+    }
+    assert session_body(sentiment={"enabled": True}) == {"sentiment": {"enabled": True}}
+    assert "sentiment" not in session_body()
+
+    decision = parse_event(
+        {"type": "decision", "intent": "complaint", "sentiment": {"label": "negative", "probability": 0.93}}
+    )
+    assert decision.sentiment == Sentiment(label="negative", probability=0.93)
+    assert parse_event({"type": "decision", "intent": "greeting"}).sentiment is None  # not asked
+    assert parse_event({"type": "decision", "intent": "greeting", "sentiment": None}).sentiment is None  # not read
+
+    ev = parse_event(
+        {
+            "type": "customer_sentiment",
+            "utterance_id": "u3",
+            "label": "negative",
+            "probability": 0.91,
+            "negative_streak": 2,
+        }
+    )
+    assert isinstance(ev, CustomerSentiment)
+    assert (ev.label, ev.probability, ev.negative_streak, ev.utterance_id) == ("negative", 0.91, 2, "u3")
+    assert ev.sentiment.label == "negative"
+    decided = parse_event({"type": "customer_sentiment", "id": "d1", "label": "positive", "probability": 0.8})
+    assert decided.id == "d1" and decided.negative_streak == 0
+
+
+async def test_sessions_create_sends_sentiment():
+    from ermis import SentimentOptions
+
+    sent = {}
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        sent.update(json.loads(request.content))
+        return httpx.Response(201, json=SESSION)
+
+    client = _client(handler)
+    await client.sessions.create(sentiment=SentimentOptions(enabled=True, sensitivity="sensitive"))
+    assert sent["sentiment"] == {"enabled": True, "sensitivity": "sensitive"}
