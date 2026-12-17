@@ -1,14 +1,5 @@
 # Changelog
 
-## Não lançado
-
-Requer a Ermis Voice API com `CreateSession.tts`.
-
-- **Seu próprio TTS na chamada** (`sessions.create(tts=...)`): `ElevenLabsTts(api_key=..., voice_id=...,
-  model_id=..., voice_settings=...)` ou `HttpTts(url=..., headers=..., sample_rate=...)` (o seu serviço, recebendo
-  `{"text", "voice", "language"}` e devolvendo PCM16 em streaming). Com `tts`, `voice` é ignorado. A chave vai só na
-  criação e não aparece no `repr` nem nas respostas.
-
 ## 0.5.4
 
 Requer a Ermis Voice API 0.5.4. O SDK 0.5.4 fala com `/v1/voice/v0.5.4/...`.
@@ -19,7 +10,11 @@ Requer a Ermis Voice API 0.5.4. O SDK 0.5.4 fala com `/v1/voice/v0.5.4/...`.
   `CustomerSentiment`, com `negative_streak`. Sem latência perceptível.
 - `sensitivity` (tipo `ermis.options.SentimentSensitivity`): `"conservative"` (só casos claros), `"balanced"`
   (padrão) ou `"sensitive"` (pega casos mais leves, marca mais falas neutras). `min_probability` ganha dele.
-
+- **Seu próprio TTS na chamada** (`sessions.create(tts=...)`): `ElevenLabsTts(api_key=..., voice_id=...,
+  model_id=..., voice_settings=...)` ou `HttpTts(url=..., headers=..., sample_rate=...)` (o seu serviço, recebendo
+  `{"text", "voice", "language"}` e devolvendo PCM16 em streaming). Com `tts`, `voice` é ignorado. A chave vai só na
+  criação e não aparece no `repr` nem nas respostas.
+  
 ## 0.5.3
 
 Requer a Ermis Voice API 0.5.3. O SDK 0.5.3 fala com `/v1/voice/v0.5.3/...`.
