@@ -52,7 +52,7 @@ from .events import (
     WarningEvent,
     parse_event,
 )
-from .options import BargeInOptions, SentimentOptions, VadOptions, WaitingOptions
+from .options import BargeInOptions, ElevenLabsTts, HttpTts, SentimentOptions, VadOptions, WaitingOptions
 from .speech_text import normalize_for_speech, number_to_words
 
 __all__ = [
@@ -68,10 +68,12 @@ __all__ = [
     "ConnectionClosedError",
     "CustomIntent",
     "Decision",
+    "ElevenLabsTts",
     "Ermis",
     "ErmisError",
     "ErrorEvent",
     "Event",
+    "HttpTts",
     "InsufficientCreditsError",
     "InvalidRequestError",
     "MaxDurationError",

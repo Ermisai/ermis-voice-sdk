@@ -6,7 +6,7 @@ usa o padrão documentado.
 
 from __future__ import annotations
 
-from dataclasses import asdict, dataclass, fields
+from dataclasses import asdict, dataclass, field, fields
 from typing import Any, Literal
 
 
@@ -76,6 +76,43 @@ class VadOptions:
 
     def to_dict(self) -> dict[str, Any]:
         return _compact(self)
+
+
+@dataclass(frozen=True)
+class ElevenLabsTts:
+    """A sua conta da ElevenLabs como TTS da chamada, no lugar do TTS da Ermis.
+
+    A chave vai só na criação da sessão: a Ermis não a guarda nem a mostra (``GET`` da sessão traz só
+    ``provider``, ``voice`` e ``model_id``). Latência e qualidade da voz passam a ser as do seu provedor.
+    """
+
+    api_key: str = field(repr=False)
+    voice_id: str
+    model_id: str = UNSET  # padrão: eleven_flash_v2_5 (a de menor latência)
+    language_code: str = UNSET  # padrão: o idioma da sessão ("pt-BR" -> "pt")
+    voice_settings: dict[str, Any] = UNSET  # stability, similarity_boost, style, speed...
+    timeout_s: float = UNSET
+
+    def to_dict(self) -> dict[str, Any]:
+        return {"provider": "elevenlabs", **_compact(self)}
+
+
+@dataclass(frozen=True)
+class HttpTts:
+    """O seu próprio serviço de TTS, pelo contrato HTTP da Ermis.
+
+    A Ermis faz ``POST url`` com ``{"text", "voice", "language"}`` e os ``headers`` dados; a resposta (200) é um
+    stream de PCM16 mono little-endian em ``sample_rate``. A URL precisa ser https e pública.
+    """
+
+    url: str
+    headers: dict[str, str] = field(default=UNSET, repr=False)
+    voice: str = UNSET
+    sample_rate: int = UNSET  # 8000, 16000, 22050, 24000 (padrão), 44100 ou 48000
+    timeout_s: float = UNSET
+
+    def to_dict(self) -> dict[str, Any]:
+        return {"provider": "http", **_compact(self)}
 
 
 Transport = Literal["twilio", "browser", "websocket"]
@@ -174,6 +211,7 @@ def session_body(
     hotwords_in_stt: bool | None = UNSET,
     guardrails: dict[str, Any] = UNSET,
     sentiment: SentimentOptions | dict[str, Any] = UNSET,
+    tts: ElevenLabsTts | HttpTts | dict[str, Any] = UNSET,
 ) -> dict[str, Any]:
     """Monta o corpo JSON de criação de sessão, sem os campos não informados.
 
@@ -212,6 +250,7 @@ def session_body(
         "hotwords_in_stt": hotwords_in_stt,
         "guardrails": guardrails,
         "sentiment": sentiment,
+        "tts": tts,
     }
     body: dict[str, Any] = {}
     for key, value in raw.items():
