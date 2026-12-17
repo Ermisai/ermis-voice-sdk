@@ -2,7 +2,7 @@
 
 ## Não lançado
 
-Requer a Ermis Voice API com `CreateSession.tts` (publique o SDK só depois dela).
+Requer a Ermis Voice API com `CreateSession.tts`.
 
 - **Seu próprio TTS na chamada** (`sessions.create(tts=...)`): `ElevenLabsTts(api_key=..., voice_id=...,
   model_id=..., voice_settings=...)` ou `HttpTts(url=..., headers=..., sample_rate=...)` (o seu serviço, recebendo
@@ -11,7 +11,7 @@ Requer a Ermis Voice API com `CreateSession.tts` (publique o SDK só depois dela
 
 ## 0.5.4
 
-Requer a Ermis Voice API 0.5.4 (publique o SDK só depois dela). O SDK 0.5.4 fala com `/v1/voice/v0.5.4/...`.
+Requer a Ermis Voice API 0.5.4. O SDK 0.5.4 fala com `/v1/voice/v0.5.4/...`.
 
 - **Sentimento do cliente** (`sessions.create(sentiment=...)`, desligado por padrão): `SentimentOptions(enabled=True,
   sensitivity=..., min_probability=...)`. Cada `Decision` traz `sentiment` (`Sentiment`: `label` `negative`,
@@ -22,7 +22,7 @@ Requer a Ermis Voice API 0.5.4 (publique o SDK só depois dela). O SDK 0.5.4 fal
 
 ## 0.5.3
 
-Requer a Ermis Voice API 0.5.3 (publique o SDK só depois dela). O SDK 0.5.3 fala com `/v1/voice/v0.5.3/...`.
+Requer a Ermis Voice API 0.5.3. O SDK 0.5.3 fala com `/v1/voice/v0.5.3/...`.
 
 - **Guardrails** (`sessions.create(guardrails=...)`): checagens da fala do cliente, que chegam em
   `Decision.guardrails` sem latência a mais, e das falas do agente, em `audit` (o evento `Guardrail` avisa) ou `block`
@@ -34,7 +34,7 @@ Requer a Ermis Voice API 0.5.3 (publique o SDK só depois dela). O SDK 0.5.3 fal
 
 ## 0.5.2
 
-Requer a Ermis Voice API 0.5.2 (publique o SDK só depois dela). O SDK 0.5.2 fala com `/v1/voice/v0.5.2/...`.
+Requer a Ermis Voice API 0.5.2. O SDK 0.5.2 fala com `/v1/voice/v0.5.2/...`.
 
 - **Monitoramento das ligações** (`sessions.create(monitoring=...)`, padrão `True`): ao fim da ligação a Ermis guarda
   o áudio em dois canais, a conversa e as métricas. `ermis.sessions.monitoring(session_id)` (`metrics` e
@@ -51,7 +51,7 @@ Requer a Ermis Voice API 0.5.2 (publique o SDK só depois dela). O SDK 0.5.2 fal
 
 ## 0.4.9
 
-Requer a Ermis Voice API 0.4.9 (publique o SDK só depois dela). O SDK 0.4.9 fala com `/v1/voice/v0.4.9/...`.
+Requer a Ermis Voice API 0.4.9. O SDK 0.4.9 fala com `/v1/voice/v0.4.9/...`.
 
 - `sessions.create(end_of_turn=...)`: quanto o agente espera numa pausa antes de responder. `"fast"` (padrão),
   `"balanced"` (cerca de 0,16 s a mais por turno) ou `"patient"` (cerca de 0,37 s a mais), que cortam menos quem faz
@@ -64,7 +64,7 @@ Requer a Ermis Voice API 0.4.9 (publique o SDK só depois dela). O SDK 0.4.9 fal
 ## 0.4.8
 
 **O SDK e a Ermis Voice API passam a ter sempre o mesmo número:** o SDK 0.4.8 fala com a API 0.4.8. Requer a Ermis
-Voice API 0.4.8 (publique o SDK só depois dela).
+Voice API 0.4.8.
 
 - As rotas de voz levam a versão do SDK: `/v1/voice/v0.4.8/sessions`, `/v1/voice/v0.4.8/voices` (`v1` é a versão
   da API HTTP; `v0.4.8`, a do motor de voz). Vale também com `ERMIS_API_URL` ou `base_url`, que continuam sendo só o
