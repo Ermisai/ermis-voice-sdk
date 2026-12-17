@@ -18,7 +18,9 @@ from .options import (
     UNSET,
     AudioFormat,
     BargeInOptions,
+    ElevenLabsTts,
     EndOfTurn,
+    HttpTts,
     Profile,
     SentimentOptions,
     Transport,
@@ -130,8 +132,13 @@ class _Sessions:
         hotwords_in_stt: bool | None = UNSET,
         guardrails: dict[str, Any] = UNSET,
         sentiment: SentimentOptions | dict[str, Any] = UNSET,
+        tts: ElevenLabsTts | HttpTts | dict[str, Any] = UNSET,
     ) -> Session:
         """Cria uma sessão (``POST /v1/voice/sessions``). Campos omitidos usam o padrão da API.
+
+        ``tts``: o seu próprio TTS na chamada (:class:`ElevenLabsTts` ou :class:`HttpTts`); ``voice`` é ignorado.
+        A chave vai só na criação e não volta em nenhuma resposta. Latência e qualidade da voz passam a ser as do
+        seu provedor.
 
         ``custom_intents`` (lista de ``CustomIntent``): as intenções do seu negócio. Cada ``Decision``
         automática já traz em ``custom_intent`` a que se aplica, sem chamar ``call.decide()``.
@@ -257,6 +264,7 @@ class _Sessions:
             hotwords_in_stt=hotwords_in_stt,
             guardrails=guardrails,
             sentiment=sentiment,
+            tts=tts,
         )
         data = await self._client._request("POST", f"{VOICE_PATH}/sessions", json=body)
         return Session(
