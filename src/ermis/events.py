@@ -328,6 +328,8 @@ class SlotResult(Event):
 class SpeakStarted(Event):
     id: str
     chars: int | None
+    style: str | None = None
+    """O tom em que a fala saiu (o seu ``style`` ou o automático); ``None`` sem tom."""
 
 
 @dataclass(frozen=True)
@@ -374,7 +376,8 @@ class Usage(Event):
 
 @dataclass(frozen=True)
 class WarningEvent(Event):
-    """``credits_low``, ``noisy_environment``, ``max_duration_soon`` ou ``late_reply``."""
+    """``credits_low``, ``noisy_environment``, ``max_duration_soon``, ``late_reply``, ``emotion_unavailable``,
+    ``style_unsupported``..."""
 
     code: str
     message: str | None
@@ -484,6 +487,27 @@ class CustomerSentiment(Event):
         return Sentiment(label=self.label, probability=self.probability)
 
 
+@dataclass(frozen=True)
+class CustomerEmotion(Event):
+    """A emoção do cliente numa fala (``sessions.create(emotion=...)``), quando a leitura fica pronta.
+
+    Roda em paralelo: pode chegar antes ou depois da ``Decision``, e nada espera por ela. Se a leitura falhar, não
+    chega evento."""
+
+    label: Literal["anger", "frustration", "sadness", "anxiety", "joy", "neutral"]
+    probability: float | None
+    confident: bool = True
+    """``False``: ficou abaixo do limiar, e por isso veio ``neutral``."""
+    source: str = "text"
+    streak: int = 0
+    """Falas seguidas com a mesma emoção (0 em ``neutral``)."""
+    suggested_style: str | None = None
+    """Com ``speaking_style`` em ``"suggest"`` ou ``"auto"``: o tom para a próxima resposta."""
+    revised: bool = False
+    """Com ``source="both"``: a voz mudou a leitura desta mesma fala."""
+    utterance_id: str | None = None
+
+
 class Dtmf(Event):
     """O cliente digitou uma tecla no telefone (0–9, ``*``, ``#``). Num ``expect_slot(..., dtmf=True)`` as teclas
     também preenchem o dado (o ``SlotResult`` vem com ``raw["source"] == "dtmf"``)."""
@@ -558,6 +582,20 @@ def parse_event(msg: dict[str, Any]) -> Event:
             utterance_id=g("utterance_id"),
             id=g("id"),
         )
+    if t == "customer_emotion":
+        probability = g("probability")
+        return CustomerEmotion(
+            t,
+            msg,
+            label=g("label") or "neutral",
+            probability=None if probability is None else float(probability),
+            confident=g("confident") is not False,
+            source=g("source") or "text",
+            streak=int(g("streak") or 0),
+            suggested_style=g("suggested_style"),
+            revised=bool(g("revised")),
+            utterance_id=g("utterance_id"),
+        )
     if t == "decision":
         return Decision(
             t,
@@ -599,7 +637,7 @@ def parse_event(msg: dict[str, Any]) -> Event:
             t, msg, utterance_id=g("utterance_id", ""), text=g("text") or "", previous=g("previous") or ""
         )
     if t == "speak.started":
-        return SpeakStarted(t, msg, id=g("id", ""), chars=g("chars"))
+        return SpeakStarted(t, msg, id=g("id", ""), chars=g("chars"), style=g("style"))
     if t == "speak.done":
         return SpeakDone(t, msg, id=g("id", ""), chars=g("chars"))
     if t == "barge_in":

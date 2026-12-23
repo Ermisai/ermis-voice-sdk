@@ -26,6 +26,7 @@ from .events import (
     Assessment,
     Audio,
     BargeIn,
+    CustomerEmotion,
     CustomerSentiment,
     Decision,
     Dtmf,
@@ -52,7 +53,16 @@ from .events import (
     WarningEvent,
     parse_event,
 )
-from .options import BargeInOptions, ElevenLabsTts, HttpTts, SentimentOptions, VadOptions, WaitingOptions
+from .options import (
+    BargeInOptions,
+    ElevenLabsTts,
+    EmotionOptions,
+    HttpTts,
+    SentimentOptions,
+    SpeakingStyleOptions,
+    VadOptions,
+    WaitingOptions,
+)
 from .speech_text import normalize_for_speech, number_to_words
 
 __all__ = [
@@ -93,6 +103,9 @@ __all__ = [
     "CustomerSentiment",
     "Sentiment",
     "SentimentOptions",
+    "CustomerEmotion",
+    "EmotionOptions",
+    "SpeakingStyleOptions",
     "SpeakDone",
     "SpeakStarted",
     "SpeechEnded",
