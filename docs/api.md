@@ -18,6 +18,7 @@ Tudo roda na Ermis: detecção de fala, transcrição, decisões e voz. Você pa
 - [Conectando o áudio](#conectando-o-áudio)
 - [Guardrails](#guardrails)
 - [Sentimento do cliente](#sentimento-do-cliente)
+- [Emoção do cliente e tom da resposta](#emoção-do-cliente-e-tom-da-resposta)
 - [Monitoramento das ligações](#monitoramento-das-ligações)
 - [Erros e limites](#erros-e-limites)
 - [Boas práticas](#boas-práticas)
@@ -33,7 +34,7 @@ Um atendente por telefone com o Twilio, em quatro passos.
 **2. Quando a ligação chegar, crie uma sessão:**
 
 ```bash
-curl https://voice-api.live.ermis.ai/v1/voice/v0.5.4/sessions \
+curl https://voice-api.live.ermis.ai/v1/voice/v0.6.0/sessions \
   -H "Authorization: Bearer $ERMIS_API_KEY" \
   -H "Content-Type: application/json" \
   -d '{"transport": "twilio", "voice": "Sarah", "auto_decide": true}'
@@ -42,8 +43,8 @@ curl https://voice-api.live.ermis.ai/v1/voice/v0.5.4/sessions \
 ```json
 {
   "session_id": "vs_8f2c1a",
-  "audio_url": "wss://voice-api.live.ermis.ai/v1/voice/v0.5.4/twilio",
-  "control_url": "wss://voice-api.live.ermis.ai/v1/voice/v0.5.4/sessions/vs_8f2c1a/control",
+  "audio_url": "wss://voice-api.live.ermis.ai/v1/voice/v0.6.0/twilio",
+  "control_url": "wss://voice-api.live.ermis.ai/v1/voice/v0.6.0/sessions/vs_8f2c1a/control",
   "session_token": "st_…"
 }
 ```
@@ -53,7 +54,7 @@ curl https://voice-api.live.ermis.ai/v1/voice/v0.5.4/sessions \
 ```xml
 <Response>
   <Connect>
-    <Stream url="wss://voice-api.live.ermis.ai/v1/voice/v0.5.4/twilio">
+    <Stream url="wss://voice-api.live.ermis.ai/v1/voice/v0.6.0/twilio">
       <Parameter name="session_token" value="st_…" />
     </Stream>
   </Connect>
@@ -109,7 +110,7 @@ Nunca coloque a chave de API no navegador ou no aplicativo do usuário. Use o to
 
 ## Sessões (REST)
 
-Base: `https://voice-api.live.ermis.ai`. As rotas de voz levam a versão do motor depois de `/v1/voice`: `/v1/voice/v0.5.4/sessions` é a 0.5.4 (`v1` é a versão da API HTTP; `v0.5.4`, a do motor de voz), e o SDK de mesmo número usa a dele. Sem versão (`/v1/voice/sessions`), é a mais nova. `GET /health` lista as versões disponíveis (`versions`); uma versão que não existe responde `404 version_not_available`. Nas tabelas abaixo, `/v1/voice/...` vale também com a versão.
+Base: `https://voice-api.live.ermis.ai`. As rotas de voz levam a versão do motor depois de `/v1/voice`: `/v1/voice/v0.6.0/sessions` é a 0.6.0 (`v1` é a versão da API HTTP; `v0.6.0`, a do motor de voz), e o SDK de mesmo número usa a dele. Sem versão (`/v1/voice/sessions`), é a mais nova. `GET /health` lista as versões disponíveis (`versions`); uma versão que não existe responde `404 version_not_available`. Nas tabelas abaixo, `/v1/voice/...` vale também com a versão.
 
 | Método e caminho | O que faz |
 |---|---|
@@ -154,6 +155,8 @@ Base: `https://voice-api.live.ermis.ai`. As rotas de voz levam a versão do moto
 | `hotwords_in_stt` | booleano | `false` | Motor 0.5.3: o `vocabulary` também orienta o reconhecimento rápido. **Adiciona ~0,29 s por turno** |
 | `guardrails` | objeto | desligado | Motor 0.5.3: checagens da fala do cliente e das falas do agente ([ver abaixo](#guardrails)) |
 | `sentiment` | objeto | desligado | Todas as versões do motor: o sentimento do cliente em cada fala, `{"enabled": true, "sensitivity": "balanced"}` (`sensitivity` a partir da 0.5.4) ([ver abaixo](#sentimento-do-cliente)). Sem latência perceptível |
+| `emotion` | objeto | desligado | 0.6.0: emoção do cliente em cada fala, lida em paralelo: `{"enabled": true, "source": "text"}` ([ver abaixo](#emoção-do-cliente-e-tom-da-resposta)) |
+| `speaking_style` | objeto | `{"mode": "off"}` | 0.6.0: o tom da resposta conforme a emoção: `off`, `suggest` ou `auto` ([ver abaixo](#emoção-do-cliente-e-tom-da-resposta)) |
 
 Resposta `201`: `session_id`, `audio_url`, `control_url`, `session_token`.
 
@@ -208,6 +211,7 @@ Conecte em `control_url` com a chave de API. Todas as mensagens são JSON.
 | `transcript` | Fala transcrita | `utterance_id`, `text`, `uncertain`, `assessment`, `latency_ms`; `corrections` quando palavras foram ajustadas ao seu `vocabulary` |
 | `decision` | Decisão sobre a fala (com `auto_decide` ou após `decide`) | `utterance_id` ou `id`, `intent`, `action`, `is_escape`, `complexity`, `custom_intent`, `extracted`; `sentiment` (`label`, `probability`) com `sentiment.enabled` |
 | `customer_sentiment` | Com `sentiment.enabled`, logo depois de cada `decision` em que o sentimento foi lido ([sentimento](#sentimento-do-cliente)) | `utterance_id` (ou o `id` do `decide`), `label` (`negative`, `neutral`, `positive`), `probability`, `negative_streak`. No SDK: `CustomerSentiment` |
+| `customer_emotion` | Com `emotion.enabled`, quando a leitura da fala fica pronta (em paralelo, antes ou depois da `decision`) ([emoção](#emoção-do-cliente-e-tom-da-resposta)) | `label`, `probability`, `confident`, `source`, `streak`, `suggested_style`, `revised` |
 | `slot` | Resposta a `extract_slot` ou a `expect_slot` (com `utterance_id`) | `id`, `value`, `status` (`found`, `not_found` ou `rejected`: a fala não responde ao que foi pedido) |
 | `transcript.partial` | O texto até agora, enquanto o cliente fala (com `partial_transcripts`) | `utterance_id`, `text`. No SDK: `TranscriptPartial` |
 | `transcript.revised` | A leitura de maior precisão de uma fala ficou diferente: com `expect_slot`, ou com prioridade de latência (a conversa não esperou por ela) | `utterance_id`, `text`, `previous` |
@@ -617,6 +621,68 @@ if isinstance(event, Decision) and event.sentiment:
     log.info("cliente %s (%.2f)", event.sentiment.label, event.sentiment.probability or 0)
 elif isinstance(event, CustomerSentiment) and event.negative_streak >= 2:
     await call.speak("Percebi que algo não está bom. Quer falar com um atendente?")
+```
+
+## Emoção do cliente e tom da resposta
+
+A partir do 0.6.0, desligado por padrão. Ligue ao criar a sessão:
+
+```json
+"emotion": {"enabled": true, "source": "text"},
+"speaking_style": {"mode": "auto", "map": {"anger": "calm"}}
+```
+
+**1. Perceber.** A cada fala do cliente chega `customer_emotion`, quando a leitura fica pronta. Ela roda em paralelo:
+transcrição, decisão e resposta nunca esperam por ela.
+
+```json
+{"type": "customer_emotion", "utterance_id": "u7", "label": "anger", "probability": 0.91, "confident": true,
+ "source": "text", "streak": 2, "suggested_style": "calm", "latency_ms": 240}
+```
+
+- `label`: `anger`, `frustration`, `sadness`, `anxiety`, `joy` ou `neutral`. `confident: false`: ficou abaixo do limiar
+  (`min_probability`; padrão 0,7 no texto e 0,8 no áudio) e por isso veio `neutral`. `streak`: falas seguidas com a
+  mesma emoção.
+- `source`: `text` (as palavras, mais rápido), `audio` (a voz, mais lento) ou `both` (o texto na hora e, só se a voz
+  mudar a leitura, um segundo evento da mesma fala com `revised: true`).
+- Se a leitura falhar numa fala, não chega evento. Se não estiver disponível na sessão, chega uma vez
+  `warning: emotion_unavailable`.
+
+**2. Responder no tom.** `speaking_style.mode`: `off` (padrão), `suggest` (só informa `suggested_style`) ou `auto` (as
+próximas respostas já saem no tom). Tons: `neutral`, `calm`, `empathetic`, `cheerful`. `map` troca o tom de cada emoção.
+
+| Emoção | Tom padrão |
+|---|---|
+| `anger`, `anxiety` | `calm` |
+| `frustration`, `sadness` | `empathetic` |
+| `joy` | `cheerful` (só quando as palavras também são positivas) |
+| `neutral` | `neutral` |
+
+O tom muda na hora e volta ao neutro depois de duas falas neutras seguidas. Uma fala sua com `"style"` no `speak` (ou no
+`ask`) sempre vence: use `"style": "neutral"` em textos legais e na leitura de dados. `speak.started` traz o tom usado.
+
+O tom precisa de uma voz que aceite: hoje, as sessões com TTS próprio (`tts`). Nas demais, a fala sai normal e chega uma
+vez `warning: style_unsupported`. Escreva a resposta também no tom (a sua IA pode ler o `customer_emotion`): as palavras
+pesam mais do que a voz.
+
+**Responsabilidade e privacidade.** Vale o mesmo do [sentimento](#sentimento-do-cliente): a emoção é um dado inferido
+sobre uma pessoa e pode estar errada. Informe o cliente final quando for o caso, tenha base legal e não a use para
+decisões que o prejudiquem sem revisão humana.
+
+```python
+from ermis import CustomerEmotion, ElevenLabsTts, EmotionOptions, SpeakingStyleOptions
+
+session = await ermis.sessions.create(
+    transport="twilio",
+    tts=ElevenLabsTts(api_key=..., voice_id=..., model_id="eleven_v4_turbo"),
+    emotion=EmotionOptions(enabled=True),
+    speaking_style=SpeakingStyleOptions(mode="auto"),
+)
+
+if isinstance(event, CustomerEmotion) and event.label == "anger" and event.streak >= 2:
+    ...  # duas falas seguidas com raiva: hora de passar para uma pessoa?
+
+await call.speak("O número do protocolo é 4 5 7.", style="neutral")  # esta fala, sempre no tom neutro
 ```
 
 ## Monitoramento das ligações

@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.6.0
+
+Requer a Ermis Voice API 0.6.0. O SDK 0.6.0 fala com `/v1/voice/v0.6.0/...`.
+
+- **Emoção do cliente** (`sessions.create(emotion=EmotionOptions(enabled=True, source=...))`, desligada por padrão): o
+  evento `CustomerEmotion` diz a emoção de cada fala (`anger`, `frustration`, `sadness`, `anxiety`, `joy`, `neutral`).
+  Roda em paralelo e nunca segura a resposta.
+- **Tom da resposta** (`sessions.create(speaking_style=SpeakingStyleOptions(mode="auto"))`): as próximas respostas saem
+  no tom adequado (raiva -> calmo, tristeza -> acolhedor); `"suggest"` só informa o tom em `suggested_style`.
+- `call.speak(..., style="calm")`: o tom de uma fala, que vence o automático. `SpeakStarted.style` diz o tom usado.
+- O tom vale nas chamadas com o seu próprio TTS (`tts=ElevenLabsTts(...)` ou `HttpTts(...)`).
+
 ## 0.5.4
 
 Requer a Ermis Voice API 0.5.4. O SDK 0.5.4 fala com `/v1/voice/v0.5.4/...`.

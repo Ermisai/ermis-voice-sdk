@@ -19,10 +19,12 @@ from .options import (
     AudioFormat,
     BargeInOptions,
     ElevenLabsTts,
+    EmotionOptions,
     EndOfTurn,
     HttpTts,
     Profile,
     SentimentOptions,
+    SpeakingStyleOptions,
     Transport,
     VadOptions,
     WaitingOptions,
@@ -30,7 +32,7 @@ from .options import (
 )
 
 DEFAULT_BASE_URL = "https://voice-api.live.ermis.ai"
-# As rotas de voz da versão deste SDK (v1: a API HTTP; v0.5.4: o motor de voz): o SDK 0.5.4 fala com a Ermis Voice 0.5.4
+# As rotas de voz da versão deste SDK (v1: a API HTTP; v0.6.0: o motor de voz): o SDK 0.6.0 fala com a Ermis Voice 0.6.0
 VOICE_PATH = f"/v1/voice/v{API_VERSION}"
 
 
@@ -132,6 +134,8 @@ class _Sessions:
         hotwords_in_stt: bool | None = UNSET,
         guardrails: dict[str, Any] = UNSET,
         sentiment: SentimentOptions | dict[str, Any] = UNSET,
+        emotion: EmotionOptions | dict[str, Any] = UNSET,
+        speaking_style: SpeakingStyleOptions | dict[str, Any] = UNSET,
         tts: ElevenLabsTts | HttpTts | dict[str, Any] = UNSET,
     ) -> Session:
         """Cria uma sessão (``POST /v1/voice/sessions``). Campos omitidos usam o padrão da API.
@@ -233,6 +237,12 @@ class _Sessions:
         (padrão) ou ``"sensitive"``; ``min_probability`` ganha dele. A Ermis só observa: o que fazer com o
         sentimento (passar para um humano, medir a satisfação) é decisão sua.
 
+        ``emotion`` (Ermis Voice API 0.6.0, desligado por padrão; ver :class:`ermis.EmotionOptions`): a emoção do
+        cliente em cada fala, no evento :class:`ermis.CustomerEmotion`. Roda em paralelo e nunca segura a resposta.
+        ``speaking_style`` (ver :class:`ermis.SpeakingStyleOptions`): com ``mode="auto"``, as próximas respostas saem
+        no tom adequado (raiva -> calmo). O tom precisa de uma voz que aceite: hoje, a do seu próprio ``tts``; nas
+        demais a fala sai normal e chega uma vez o aviso ``style_unsupported``.
+
         ``ask_again_on_ambiguous_stt``, na CPU da produção: as N leituras custam ~0,2 s por turno quando o
         reconhecimento rápido lê o arquivo da fala (+26 ms em streaming).
         """
@@ -264,6 +274,8 @@ class _Sessions:
             hotwords_in_stt=hotwords_in_stt,
             guardrails=guardrails,
             sentiment=sentiment,
+            emotion=emotion,
+            speaking_style=speaking_style,
             tts=tts,
         )
         data = await self._client._request("POST", f"{VOICE_PATH}/sessions", json=body)

@@ -161,6 +161,50 @@ class SentimentOptions:
         return _compact(self)
 
 
+EmotionLabel = Literal["anger", "frustration", "sadness", "anxiety", "joy", "neutral"]
+SpeakingStyle = Literal["neutral", "calm", "empathetic", "cheerful"]
+"""O tom de uma fala do agente (``speak(style=...)``)."""
+
+
+@dataclass(frozen=True)
+class EmotionOptions:
+    """Emoção do cliente em cada fala (``sessions.create(emotion=...)``; desligada por padrão).
+
+    Com ``enabled=True``, o evento :class:`ermis.CustomerEmotion` chega quando a leitura fica pronta. Ela roda em
+    paralelo ao turno: transcrição, decisão e resposta nunca esperam por ela.
+    """
+
+    enabled: bool = UNSET
+    source: Literal["text", "audio", "both"] = UNSET
+    """``"text"`` (as palavras; padrão, mais rápido), ``"audio"`` (a voz, mais lento) ou ``"both"`` (o texto na hora e,
+    só se a voz mudar a leitura, um segundo evento da mesma fala com ``revised=True``)."""
+    min_probability: float = UNSET
+    """O limiar, de 0 a 1 (padrão: 0,7 no texto e 0,8 no áudio). Abaixo dele a fala vem ``neutral`` com
+    ``confident=False``."""
+
+    def to_dict(self) -> dict[str, Any]:
+        return _compact(self)
+
+
+@dataclass(frozen=True)
+class SpeakingStyleOptions:
+    """O que a emoção do cliente faz com o tom do agente (``sessions.create(speaking_style=...)``).
+
+    Precisa de ``emotion`` ligado. O tom muda na hora e volta ao neutro depois de duas falas neutras seguidas; o
+    ``style`` de um ``speak()`` seu sempre vence.
+    """
+
+    mode: Literal["off", "suggest", "auto"] = UNSET
+    """``"off"`` (padrão), ``"suggest"`` (só informa ``suggested_style`` no evento) ou ``"auto"`` (as próximas
+    respostas já saem no tom)."""
+    map: dict[EmotionLabel, SpeakingStyle] = UNSET
+    """Troca o tom de uma emoção. Padrão: ``anger`` e ``anxiety`` -> ``calm``, ``frustration`` e ``sadness`` ->
+    ``empathetic``, ``joy`` -> ``cheerful``."""
+
+    def to_dict(self) -> dict[str, Any]:
+        return _compact(self)
+
+
 Profile = Literal["latency", "balanced", "accuracy"]
 """Perfil da sessão (motor 0.5.3, ``profile``): uma combinação medida de ``end_of_turn``, ``transcription_priority``,
 ``precise_wait_ms`` e ``early_turn``, para escolher de uma vez o lado da troca entre latência e acurácia. Os campos
@@ -211,6 +255,8 @@ def session_body(
     hotwords_in_stt: bool | None = UNSET,
     guardrails: dict[str, Any] = UNSET,
     sentiment: SentimentOptions | dict[str, Any] = UNSET,
+    emotion: EmotionOptions | dict[str, Any] = UNSET,
+    speaking_style: SpeakingStyleOptions | dict[str, Any] = UNSET,
     tts: ElevenLabsTts | HttpTts | dict[str, Any] = UNSET,
 ) -> dict[str, Any]:
     """Monta o corpo JSON de criação de sessão, sem os campos não informados.
@@ -250,6 +296,8 @@ def session_body(
         "hotwords_in_stt": hotwords_in_stt,
         "guardrails": guardrails,
         "sentiment": sentiment,
+        "emotion": emotion,
+        "speaking_style": speaking_style,
         "tts": tts,
     }
     body: dict[str, Any] = {}

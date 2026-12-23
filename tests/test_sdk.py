@@ -678,7 +678,7 @@ async def test_default_url_and_connection_error_says_where_it_tried(monkeypatch)
 
     monkeypatch.delenv("ERMIS_API_URL", raising=False)
     assert Ermis("ek_test_x").base_url == DEFAULT_BASE_URL == "https://voice-api.live.ermis.ai"
-    # The voice routes of this SDK's version: SDK 0.5.4 talks to Ermis Voice 0.5.4
+    # The voice routes of this SDK's version: SDK 0.6.0 talks to Ermis Voice 0.6.0
     from ermis.client import VOICE_PATH
 
     assert f"/v1/voice/v{API_VERSION}" == VOICE_PATH
@@ -855,3 +855,67 @@ async def test_sessions_create_sends_sentiment():
     client = _client(handler)
     await client.sessions.create(sentiment=SentimentOptions(enabled=True, sensitivity="sensitive"))
     assert sent["sentiment"] == {"enabled": True, "sensitivity": "sensitive"}
+
+
+def test_emotion_options_and_event():
+    from ermis import CustomerEmotion, EmotionOptions, SpeakingStyleOptions, parse_event
+    from ermis.options import session_body
+
+    assert session_body(
+        emotion=EmotionOptions(enabled=True, source="both"),
+        speaking_style=SpeakingStyleOptions(mode="auto", map={"anger": "empathetic"}),
+    ) == {
+        "emotion": {"enabled": True, "source": "both"},
+        "speaking_style": {"mode": "auto", "map": {"anger": "empathetic"}},
+    }
+    assert session_body(emotion={"enabled": True}) == {"emotion": {"enabled": True}}
+    assert not {"emotion", "speaking_style"} & set(session_body())
+
+    ev = parse_event(
+        {
+            "type": "customer_emotion",
+            "utterance_id": "u7",
+            "label": "anger",
+            "probability": 0.91,
+            "confident": True,
+            "source": "text",
+            "streak": 2,
+            "suggested_style": "calm",
+        }
+    )
+    assert isinstance(ev, CustomerEmotion) and ev.confident and not ev.revised
+    assert (ev.label, ev.streak, ev.suggested_style, ev.utterance_id) == ("anger", 2, "calm", "u7")
+    assert not parse_event({"type": "customer_emotion", "label": "neutral", "confident": False}).confident
+    assert parse_event({"type": "speak.started", "id": "r1", "style": "calm"}).style == "calm"
+    assert parse_event({"type": "speak.started", "id": "r1"}).style is None
+
+
+async def test_speak_sends_the_style_only_when_given():
+    from ermis import Call
+
+    sent = []
+
+    class Ws:
+        async def send(self, data):
+            sent.append(json.loads(data))
+
+    call = Call(Ws(), normalize_text=False)
+    await call.speak("Eu resolvo com você.", style="calm")
+    await call.speak("Oi")
+    assert sent[0]["style"] == "calm" and "style" not in sent[1]
+
+
+async def test_sessions_create_sends_emotion_and_style():
+    from ermis import EmotionOptions, SpeakingStyleOptions
+
+    sent = {}
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        sent.update(json.loads(request.content))
+        return httpx.Response(201, json=SESSION)
+
+    client = _client(handler)
+    await client.sessions.create(
+        emotion=EmotionOptions(enabled=True), speaking_style=SpeakingStyleOptions(mode="suggest")
+    )
+    assert sent == {"emotion": {"enabled": True}, "speaking_style": {"mode": "suggest"}}

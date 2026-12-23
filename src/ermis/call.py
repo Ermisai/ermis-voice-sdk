@@ -26,6 +26,7 @@ from .events import (
     Transcript,
     parse_event,
 )
+from .options import SpeakingStyle
 from .speech_text import normalize_for_speech
 
 
@@ -192,6 +193,7 @@ class Call:
         calibrate: bool | None = None,
         normalize: bool | None = None,
         check: bool | None = None,
+        style: SpeakingStyle | None = None,
     ) -> str:
         """O agente fala ``text``. Devolve o ``id`` da fala na hora, sem esperar o áudio terminar.
 
@@ -201,6 +203,8 @@ class Call:
           centavos"); padrão do ``connect(..., normalize_text=True)``.
         - ``check=False``: com os guardrails da fala do agente ligados (``guardrails={"agent": ...}``), esta fala não
           é checada (uma frase fixa do roteiro, que você já sabe que está certa).
+        - ``style``: o tom desta fala, ``"neutral"``, ``"calm"``, ``"empathetic"`` ou ``"cheerful"``; vence o
+          automático do ``speaking_style``. Use ``"neutral"`` em textos legais e na leitura de dados.
         """
         if self.normalize_text if normalize is None else normalize:
             text = normalize_for_speech(text)
@@ -211,6 +215,7 @@ class Call:
             ("allow_barge_in", allow_barge_in),
             ("calibrate", calibrate),
             ("check", check),
+            ("style", style),
         ):
             if value is not None:
                 msg[key] = value
